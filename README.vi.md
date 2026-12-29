@@ -10,6 +10,59 @@ Bạn chọn model, nhà cung cấp và API key. SMR giữ nội dung prompt cù
 
 <img src="docs/assets/smr-flow.svg" width="720" alt="ACME AI SMR nhận request từ coding agent, hỏi bộ phân loại để chọn một trong bốn mức độ khó, rồi gọi model bạn đã cấu hình cho mức đó.">
 
+## Bắt đầu nhanh
+
+1. **Cài SMR và khởi chạy daemon cục bộ** (`127.0.0.1:8787`, giao diện cấu hình tại `127.0.0.1:8788`):
+
+```sh
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.sh | sh
+```
+
+```powershell
+# Windows (PowerShell, không cần quyền Admin)
+irm https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.ps1 | iex
+```
+
+2. **Trỏ Codex hoặc Claude Code vào SMR** (thay `smr_lan_...` bằng access key trong mục **Thiết bị truy cập** của `smr setup`):
+
+Codex (`~/.codex/config.toml` — đặt `model_provider = "smr"` ở đầu file, trước mọi `[table]`):
+
+```toml
+model_provider = "smr"
+
+[model_providers.smr]
+name = "Smart Model Router"
+base_url = "http://127.0.0.1:8787/v1"
+wire_api = "responses"
+env_key = "SMR_API_KEY"
+```
+
+Claude Code (ghép vào object `env` hiện có trong `~/.claude/settings.json`):
+
+```json
+"ANTHROPIC_BASE_URL": "http://127.0.0.1:8787",
+"ANTHROPIC_AUTH_TOKEN": "smr_lan_..."
+```
+
+Đặt biến môi trường `SMR_API_KEY` cho Codex (xem [Thiết lập lần đầu](#thiết-lập-lần-đầu)) rồi khởi động lại host. Xem hướng dẫn đầy đủ tại [docs/QUICKSTART.md](docs/QUICKSTART.md).
+
+3. **Kiểm tra định tuyến**:
+
+```bash
+smr status
+```
+
+Mỗi phản hồi đi qua SMR đều có các header chẩn đoán:
+
+```http
+X-SMR-Tier: easy
+X-SMR-Cache: miss
+X-SMR-Charged-VND: 2
+X-SMR-Balance-VND: 49998
+X-SMR-Classifier: ok
+```
+
 ## SMR phù hợp với ai?
 
 - Bạn dùng Codex hoặc Claude Code qua API và tự trả phí model.
@@ -48,7 +101,7 @@ Hỗ trợ Windows 11, macOS 14+ và Ubuntu 22.04+, kiến trúc 64-bit. Chọn 
 
 Chạy trong terminal có Codex:
 
-```text
+```bash
 codex plugin marketplace add https://github.com/acmeai-vn/SMR
 codex plugin add smart-model-router@acmeai-smr
 ```
@@ -86,7 +139,7 @@ Bạn có thể đọc [installer PowerShell](install.ps1) hoặc [installer she
 
 Nếu đã đóng giao diện cài đặt, mở lại bằng:
 
-```text
+```bash
 smr setup
 ```
 
@@ -109,6 +162,7 @@ Mặc định SMR chỉ nghe loopback. Để máy khác trong mạng nội bộ 
 Mọi request tới proxy đều cần key, kể cả từ máy đang chạy SMR. Chỉ trang cấu hình và `smr keys` được sửa `access_keys`; đừng sửa file khi daemon đang chạy.
 
 Lần đầu bind ra LAN, Windows Firewall sẽ hỏi quyền; chỉ cho phép profile **Private**. Truy cập LAN dùng HTTP không mã hoá: access key và prompt đi dạng rõ, nên chỉ dùng trong mạng tin cậy hoặc bọc bằng Tailscale/WireGuard.
+
 ## Dữ liệu nào được gửi đi?
 
 - Bộ phân loại ACME AI nhận text người dùng cuối cùng; nếu không có thì dùng text trợ lý cuối cùng. Giới hạn mặc định là 12.000 ký tự. Với Responses input dạng chuỗi, SMR dùng chuỗi đó.
@@ -120,7 +174,7 @@ Lần đầu bind ra LAN, Windows Firewall sẽ hỏi quyền; chỉ cho phép p
 
 ## Kiểm tra và xử lý lỗi
 
-```text
+```bash
 smr version
 smr status
 smr doctor
@@ -138,7 +192,7 @@ Mặc định, lỗi classifier tạm thời đủ điều kiện và text rỗn
 
 ## Cập nhật và gỡ cài đặt
 
-```text
+```bash
 smr update
 smr uninstall
 ```
