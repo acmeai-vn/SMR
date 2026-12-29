@@ -15,6 +15,59 @@ SMR is an open-source local LLM router for Codex and Claude Code. It reads the t
 
 Provider API keys are stored locally and sent only to your configured provider. Model traffic goes directly from SMR to that provider. ACME AI sells the classification decision; your provider bills model usage separately.
 
+## Quick start
+
+1. **Install SMR and start the local daemon** (`127.0.0.1:8787`, setup UI on `127.0.0.1:8788`):
+
+```sh
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.sh | sh
+```
+
+```powershell
+# Windows (PowerShell, no admin rights required)
+irm https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.ps1 | iex
+```
+
+2. **Point Codex or Claude Code at SMR** (replace `smr_lan_...` with the key shown under **Device access** in `smr setup`):
+
+Codex (`~/.codex/config.toml` — keep `model_provider = "smr"` above any `[table]`):
+
+```toml
+model_provider = "smr"
+
+[model_providers.smr]
+name = "Smart Model Router"
+base_url = "http://127.0.0.1:8787/v1"
+wire_api = "responses"
+env_key = "SMR_API_KEY"
+```
+
+Claude Code (merge into the existing `env` object in `~/.claude/settings.json`):
+
+```json
+"ANTHROPIC_BASE_URL": "http://127.0.0.1:8787",
+"ANTHROPIC_AUTH_TOKEN": "smr_lan_..."
+```
+
+Set `SMR_API_KEY` for Codex (see [Host configuration](#host-configuration)) and restart the host. For step-by-step setup, see the [Quick start guide](docs/QUICKSTART.md).
+
+3. **Verify routing**:
+
+```bash
+smr status
+```
+
+Every routed response carries SMR diagnostic headers:
+
+```http
+X-SMR-Tier: easy
+X-SMR-Cache: miss
+X-SMR-Charged-VND: 2
+X-SMR-Balance-VND: 49998
+X-SMR-Classifier: ok
+```
+
 ## Start here
 
 You need your own provider API key and a funded [ACME AI account](https://llm.acmeai.vn/). The client is Apache-2.0; classification and provider tokens are billed separately. ChatGPT Plus sessions and Claude Pro OAuth sessions cannot be used through SMR.
@@ -87,15 +140,21 @@ It installs the `smr` binary, registers a per-user background service, and opens
 
 ### macOS and Linux
 
-    curl -fsSL https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.sh | sh
+```sh
+curl -fsSL https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.sh | sh
+```
 
 Install a specific version:
 
-    curl -fsSL https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.sh | sh -s -- --version v0.1.0
+```sh
+curl -fsSL https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.sh | sh -s -- --version v0.1.0
+```
 
 Install without opening the setup page:
 
-    curl -fsSL https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.sh | sh -s -- --no-setup
+```sh
+curl -fsSL https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.sh | sh -s -- --no-setup
+```
 
 ### Windows
 
@@ -108,19 +167,25 @@ Defender classifies an unsigned binary that adds a Run entry as
 If Defender quarantined an older build, clear the detection from protection history, add the
 install folder as an exclusion from an elevated PowerShell, and install again:
 
-    Add-MpPreference -ExclusionPath "$env:LOCALAPPDATA\AcmeAI\SMR"
+```powershell
+Add-MpPreference -ExclusionPath "$env:LOCALAPPDATA\AcmeAI\SMR"
 
-    irm https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.ps1 | iex
+```
 
 Install a specific version:
 
-    $env:SMR_VERSION = "v0.1.0"
-    irm https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.ps1 | iex
+```powershell
+$env:SMR_VERSION = "v0.1.0"
+irm https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.ps1 | iex
+```
 
 Install without opening the setup page:
 
-    $env:SMR_NO_SETUP = "1"
-    irm https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.ps1 | iex
+```powershell
+$env:SMR_NO_SETUP = "1"
+irm https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.ps1 | iex
+```
 
 ### Installer behavior
 
@@ -148,8 +213,10 @@ If `~/.local/bin` is not on your `PATH`, add it or invoke the absolute path prin
 
 Every release publishes the archive, `smr-vX.Y.Z-checksums.txt`, and `smr-release.json`. To verify a manual download:
 
-    sha256sum smr-v0.1.0-linux-amd64.tar.gz
-    # compare with smr-v0.1.0-checksums.txt
+```sh
+sha256sum smr-v0.1.0-linux-amd64.tar.gz
+# compare with smr-v0.1.0-checksums.txt
+```
 
 On macOS use `shasum -a 256` instead. The phase 1 release manifest is not cryptographically signed; integrity relies on HTTPS plus the published SHA-256 values. See `docs/RELEASE.md` for the publishing flow.
 
@@ -161,13 +228,17 @@ Installing the plugin by itself does not edit Codex or Claude Code configuration
 
 ### Codex
 
-    codex plugin marketplace add acmeai-vn/SMR
-    codex plugin add smart-model-router@acmeai-smr
+```bash
+codex plugin marketplace add acmeai-vn/SMR
+codex plugin add smart-model-router@acmeai-smr
+```
 
 Or use the full Git URL:
 
-    codex plugin marketplace add https://github.com/acmeai-vn/SMR
-    codex plugin add smart-model-router@acmeai-smr
+```bash
+codex plugin marketplace add https://github.com/acmeai-vn/SMR
+codex plugin add smart-model-router@acmeai-smr
+```
 
 Then ask Codex to set up Smart Model Router and follow the skill instructions.
 
@@ -175,13 +246,17 @@ Then ask Codex to set up Smart Model Router and follow the skill instructions.
 
 Inside a Claude Code session:
 
-    /plugin marketplace add acmeai-vn/SMR
-    /plugin install smart-model-router@acmeai-smr
+```text
+/plugin marketplace add acmeai-vn/SMR
+/plugin install smart-model-router@acmeai-smr
+```
 
 Or use the full Git URL:
 
-    /plugin marketplace add https://github.com/acmeai-vn/SMR
-    /plugin install smart-model-router@acmeai-smr
+```text
+/plugin marketplace add https://github.com/acmeai-vn/SMR
+/plugin install smart-model-router@acmeai-smr
+```
 
 Then invoke the SMR skill and follow its setup flow. The flow prints the blocks to add; you apply them and restart Claude Code yourself.
 
@@ -194,7 +269,9 @@ Then invoke the SMR skill and follow its setup flow. The flow prints the blocks 
 
 ## First run
 
-    smr setup
+```bash
+smr setup
+```
 
 The setup page is a four-step flow:
 
@@ -230,13 +307,15 @@ The setup token is written to the data directory (`ui-token`) and is valid only 
 
 Useful commands:
 
-    smr version
-    smr status
-    smr doctor
-    smr restart
-    smr update
-    smr logs --tail 100
-    smr uninstall
+```bash
+smr version
+smr status
+smr doctor
+smr restart
+smr update
+smr logs --tail 100
+smr uninstall
+```
 
 `smr serve` is the foreground process used by the background service. You normally do not run it directly.
 
@@ -251,19 +330,25 @@ them. Nothing here is needed if you already point the host at another router.
 
 Add the provider block and, separately, the default provider key:
 
-    [model_providers.smr]
-    name = "Smart Model Router"
-    base_url = "http://127.0.0.1:8787/v1"
-    wire_api = "responses"
-    env_key = "SMR_API_KEY"
+```toml
+[model_providers.smr]
+name = "Smart Model Router"
+base_url = "http://127.0.0.1:8787/v1"
+wire_api = "responses"
+env_key = "SMR_API_KEY"
+```
 
 Then set the environment variable to the access key shown in **Device access**:
 
-    # Windows (PowerShell), then open a new terminal
-    setx SMR_API_KEY "smr_lan_..."
+```powershell
+# Windows (PowerShell), then open a new terminal
+setx SMR_API_KEY "smr_lan_..."
+```
 
-    # macOS / Linux
-    export SMR_API_KEY="smr_lan_..."
+```sh
+# macOS / Linux
+export SMR_API_KEY="smr_lan_..."
+```
 
 Put `model_provider = "smr"` at the top of the file, before any `[table]`.
 TOML reads a top-level key that appears after a table as part of that table, so
@@ -275,8 +360,10 @@ line itself; you decide whether to make SMR the default.
 Add these two entries to the existing `env` object in `settings.json`; do not
 replace the whole file:
 
-    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8787",
-    "ANTHROPIC_AUTH_TOKEN": "smr_lan_..."
+```json
+"ANTHROPIC_BASE_URL": "http://127.0.0.1:8787",
+"ANTHROPIC_AUTH_TOKEN": "smr_lan_..."
+```
 
 `ANTHROPIC_AUTH_TOKEN` is the device's access key, not a provider key. SMR
 checks it before forwarding and then replaces the upstream credential with the
@@ -305,6 +392,7 @@ that runs SMR. The setup page and `smr keys` are the only supported writers of
 Windows Firewall asks for permission the first time SMR binds to a non-loopback
 address. Allow the **Private** profile only. LAN traffic is plain HTTP: access
 keys and prompts are visible on the wire, so use a trusted network or a VPN.
+
 ## Configuration
 
 ### Testing environment
@@ -312,9 +400,11 @@ keys and prompts are visible on the wire, so use a trusted network or a VPN.
 Use `https://api-testing.acmeai.vn` and an API key created on
 `https://llm-testing.acmeai.vn`. Do not reuse a production key.
 
-    classifier:
-      base_url: "https://api-testing.acmeai.vn"
-      api_key: "acme_sk_testing_key"
+```yaml
+classifier:
+  base_url: "https://api-testing.acmeai.vn"
+  api_key: "acme_sk_testing_key"
+```
 
 `ACMEAI_BASE_URL` overrides `classifier.base_url` without editing the file.
 `config.testing.example.yaml` is a complete testing starting point, and
@@ -335,43 +425,45 @@ config path and data directory can be overridden with `SMR_CONFIG` and
 
 A complete, commented example is in `config.example.yaml`. Minimal shape:
 
-    listen: "127.0.0.1:8787"
-    ui_listen: "127.0.0.1:8788"
+```yaml
+listen: "127.0.0.1:8787"
+ui_listen: "127.0.0.1:8788"
 
-    # Created by `smr serve` on first start, or with `smr keys add <name>`.
-    access_keys:
-      - name: local
-        key: "smr_lan_..."
-        created_at: "2026-11-25T00:00:00Z"
+# Created by `smr serve` on first start, or with `smr keys add <name>`.
+access_keys:
+  - name: local
+    key: "smr_lan_..."
+    created_at: "2026-11-25T00:00:00Z"
 
-    classifier:
-      base_url: "https://api.acmeai.vn"
-      api_key: ""                 # or ACMEAI_API_KEY
-      timeout_ms: 15000
-      max_chars: 12000
-      retry: 1
-      on_transient_error: fallback
-      fallback_tier: upper_medium
+classifier:
+  base_url: "https://api.acmeai.vn"
+  api_key: ""                 # or ACMEAI_API_KEY
+  timeout_ms: 15000
+  max_chars: 12000
+  retry: 1
+  on_transient_error: fallback
+  fallback_tier: upper_medium
 
-    profiles:
-      codex:
-        api: responses
-        auth: bearer
-        tiers:
-          easy:         { base_url: "https://provider.example/v1", api_key: "...", model: "..." }
-          lower_medium: { base_url: "https://provider.example/v1", api_key: "...", model: "..." }
-          upper_medium: { base_url: "https://provider.example/v1", api_key: "...", model: "..." }
-          hard:         { base_url: "https://provider.example/v1", api_key: "...", model: "..." }
+profiles:
+  codex:
+    api: responses
+    auth: bearer
+    tiers:
+      easy:         { base_url: "https://provider.example/v1", api_key: "...", model: "..." }
+      lower_medium: { base_url: "https://provider.example/v1", api_key: "...", model: "..." }
+      upper_medium: { base_url: "https://provider.example/v1", api_key: "...", model: "..." }
+      hard:         { base_url: "https://provider.example/v1", api_key: "...", model: "..." }
 
-      claude:
-        api: messages
-        auth: x-api-key
-        anthropic_version: "2023-06-01"
-        tiers:
-          easy:         { base_url: "https://api.anthropic.com", api_key: "...", model: "..." }
-          lower_medium: { base_url: "https://api.anthropic.com", api_key: "...", model: "..." }
-          upper_medium: { base_url: "https://api.anthropic.com", api_key: "...", model: "..." }
-          hard:         { base_url: "https://api.anthropic.com", api_key: "...", model: "..." }
+  claude:
+    api: messages
+    auth: x-api-key
+    anthropic_version: "2023-06-01"
+    tiers:
+      easy:         { base_url: "https://api.anthropic.com", api_key: "...", model: "..." }
+      lower_medium: { base_url: "https://api.anthropic.com", api_key: "...", model: "..." }
+      upper_medium: { base_url: "https://api.anthropic.com", api_key: "...", model: "..." }
+      hard:         { base_url: "https://api.anthropic.com", api_key: "...", model: "..." }
+```
 
 Configuration rules:
 
@@ -406,21 +498,27 @@ Top-up plans: 20,000 / 50,000 / 100,000 VND via TP Bank QR. The QR is shown for 
 
 ## Update and rollback
 
-    smr update
-    smr update --check
-    smr update --version v0.1.0
+```bash
+smr update
+smr update --check
+smr update --version v0.1.0
+```
 
 `smr update` reads the release manifest, verifies the new archive, and asks before replacing the running binary. It stops the old daemon first, so the new build can bind the loopback port. The previous binary is kept for rollback; rolling back does not touch configuration.
 
 To reinstall a specific version with the URL installer:
 
-    curl -fsSL https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.sh | sh -s -- --version v0.1.0 --no-setup
+```sh
+curl -fsSL https://raw.githubusercontent.com/acmeai-vn/SMR/main/install.sh | sh -s -- --version v0.1.0 --no-setup
+```
 
 ## Troubleshooting
 
-    smr doctor
-    smr status
-    smr logs --tail 100
+```bash
+smr doctor
+smr status
+smr logs --tail 100
+```
 
 Common cases:
 
@@ -445,7 +543,9 @@ Common cases:
 
 ## Uninstall
 
-    smr uninstall
+```bash
+smr uninstall
+```
 
 This removes the background service. Add `--purge` to remove the SMR
 configuration and cached state as well. SMR never edited your host files, so
@@ -469,9 +569,11 @@ you want to stop routing through SMR.
 
 ## Development
 
-    go test ./...
-    go vet ./...
-    go build ./cmd/smr
+```bash
+go test ./...
+go vet ./...
+go build ./cmd/smr
+```
 
 Release packaging is documented in `docs/RELEASE.md`.
 
